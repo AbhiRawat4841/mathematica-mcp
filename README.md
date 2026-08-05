@@ -1,5 +1,7 @@
 # Mathematica MCP
 
+[![MCP Toplist](https://mcptoplist.com/badge/glama%2FAbhiRawat4841%2Fmathematica-mcp.svg)](https://mcptoplist.com/server/glama%2FAbhiRawat4841%2Fmathematica-mcp)
+
 **A front-end / notebook automation layer for Mathematica, built for AI agents.**
 
 Your AI agent can write Mathematica code. This server lets it *run* that code in your live Mathematica session: create and edit notebooks, build interactive `Manipulate` panels, capture screenshots, verify derivations step by step, and read `.nb` files even without a kernel. Works with Claude, Cursor, VS Code, Codex, and Gemini.
