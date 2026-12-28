@@ -392,24 +392,15 @@ def install_addon(wolframscript: Path, addon_dir: Path) -> bool:
 
 def generate_toml_config(server_name: str, use_uvx: bool = True, profile: str | None = None) -> str:
     """Generate TOML config for Codex CLI."""
-    if use_uvx:
-        launcher = resolve_launcher("uvx")
-        config = f"""
+    server = generate_mcp_config(use_uvx, profile)
+    # Escape paths as TOML basic strings, keeping non-BMP characters intact.
+    config = f"""
 [mcp_servers.{server_name}]
-command = "{launcher}"
-args = ["mathematica-mcp-full"]
+command = {json.dumps(server["command"], ensure_ascii=False)}
+args = {json.dumps(server["args"], ensure_ascii=False)}
 """
-    else:
-        launcher = resolve_launcher("uv")
-        pkg_dir = get_package_dir()
-        config = f'''
-[mcp_servers.{server_name}]
-command = "{launcher}"
-args = ["--directory", "{pkg_dir}", "run", "mathematica-mcp-full"]
-'''
-
     if profile:
-        config += f'env = {{ MATHEMATICA_PROFILE = "{profile}" }}\n'
+        config += f"env = {{ MATHEMATICA_PROFILE = {json.dumps(profile, ensure_ascii=False)} }}\n"
     return config
 
 
@@ -447,7 +438,7 @@ def update_toml_config(
     """Update TOML config file for Codex CLI."""
     existing_content = ""
     if config_path.exists():
-        existing_content = config_path.read_text()
+        existing_content = config_path.read_text(encoding="utf-8")
 
     # Generate new TOML section (our server only; the official one is handled
     # separately below so a re-run stays idempotent).
@@ -455,7 +446,8 @@ def update_toml_config(
     section_pattern = re.compile(rf"(?ms)^\[mcp_servers\.{re.escape(server_name)}\]\n.*?(?=^\[|\Z)")
 
     if section_pattern.search(existing_content):
-        updated_content = section_pattern.sub(new_section.rstrip() + "\n\n", existing_content, count=1)
+        # A replacement string would interpret the TOML backslashes a second time.
+        updated_content = section_pattern.sub(lambda _: new_section.rstrip() + "\n\n", existing_content, count=1)
     else:
         updated_content = existing_content
         if updated_content and not updated_content.endswith("\n"):
@@ -479,7 +471,7 @@ def update_toml_config(
         updated_content = updated_content.rstrip() + "\n\n" + official_section
 
     try:
-        config_path.write_text(updated_content)
+        config_path.write_text(updated_content, encoding="utf-8")
         success(f"Updated {config_path}")
         return True
     except Exception as e:
