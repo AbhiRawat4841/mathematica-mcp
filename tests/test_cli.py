@@ -1,9 +1,15 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 from mathematica_mcp import cli
+
+if sys.version_info >= (3, 11):
+    import tomllib
+else:
+    import tomli as tomllib
 
 
 def test_get_addon_init_paths_prefers_wolfram_on_macos(tmp_path: Path):
@@ -64,6 +70,24 @@ def test_generate_toml_config_uses_resolved_launcher(monkeypatch):
     assert 'command = "/resolved/uvx"' in config
     assert 'args = ["mathematica-mcp-full"]' in config
     assert 'env = { MATHEMATICA_PROFILE = "notebook" }' in config
+
+
+def test_toml_config_round_trips_windows_paths(monkeypatch, tmp_path: Path):
+    launchers = {"uvx": r"C:\Users\me\.local\bin\uvx.exe", "uv": r"C:\tools\run\file.exe"}
+    package = Path(r"D:\My Projects\O'Brien\📐\mathematica-mcp")
+    monkeypatch.setattr(cli, "resolve_launcher", launchers.__getitem__)
+    monkeypatch.setattr(cli, "get_package_dir", lambda: package)
+    path = tmp_path / "config.toml"
+
+    assert cli.update_toml_config(path, "mathematica", use_uvx=True, profile="notebook")
+    server = tomllib.loads(path.read_text(encoding="utf-8"))["mcp_servers"]["mathematica"]
+    assert server["command"] == launchers["uvx"]
+    assert server["env"] == {"MATHEMATICA_PROFILE": "notebook"}
+
+    assert cli.update_toml_config(path, "mathematica", use_uvx=False, profile=None)
+    server = tomllib.loads(path.read_text(encoding="utf-8"))["mcp_servers"]["mathematica"]
+    assert server["command"] == launchers["uv"]
+    assert server["args"] == ["--directory", str(package), "run", "mathematica-mcp-full"]
 
 
 def test_update_json_config_uses_resolved_launcher_and_merges_env(monkeypatch, tmp_path: Path):
